@@ -1,0 +1,220 @@
+--- a/tools/live_read_tools.py
++++ b/tools/live_read_tools.py
+@@ -559,6 +559,104 @@
+         return json.dumps({"error": describe_error(e)})
+ 
+ 
++def _field_spans(doc) -> list:
++    """Return (start, end) of every field, code and result together."""
++    spans = []
++    for field in doc.Fields:
++        try:
++            spans.append((field.Code.Start, field.Result.End))
++        except Exception:
++            continue
++    return spans
++
++
++def _find_in(rng, search_text, match_case, whole_word, use_wildcards) -> bool:
++    return rng.Find.Execute(
++        FindText=search_text,
++        MatchCase=match_case,
++        MatchWholeWord=whole_word if not use_wildcards else False,
++        MatchWildcards=use_wildcards,
++        Forward=True,
++        Wrap=0,  # wdFindStop
++    )
++
++
++def _table_hits(doc, table, search_from, search_text, match_case, whole_word, use_wildcards):
++    """Find every hit in a table cell by cell, from search_from onward.
++
++    Word's Find, started inside a table, keeps returning the first hit of that
++    table, so the table is searched per cell instead.
++    """
++    for cell in table.Range.Cells:
++        cell_range = cell.Range
++        cell_end = cell_range.End - 1
++        if cell_end <= search_from:
++            continue
++        position = max(cell_range.Start, search_from)
++        while position < cell_end:
++            rng = doc.Range(position, cell_end)
++            rng.Find.ClearFormatting()
++            if not _find_in(rng, search_text, match_case, whole_word, use_wildcards):
++                break
++            if rng.Start < position or rng.End <= rng.Start:
++                break
++            yield rng.Start, rng.End
++            position = rng.End
++
++
++def _iter_hits(doc, search_text, match_case, whole_word, use_wildcards, partial_errors, notes):
++    """Yield (start, end) of each hit in document order.
++
++    Started inside a field (the table of contents) or a table, Word's Find returns
++    the first hit of that field or table again however far the start advances.
++    A table is then searched per cell and a field is skipped as one hit.
++    """
++    content_end = doc.Content.End
++    search_from = 0
++    field_spans = None
++
++    while search_from < content_end:
++        rng = doc.Range(search_from, content_end)
++        rng.Find.ClearFormatting()
++        try:
++            found = _find_in(rng, search_text, match_case, whole_word, use_wildcards)
++        except Exception as e:
++            partial_errors.append(f"Find.Execute failed: {e}")
++            return
++        if not found:
++            return
++
++        start, end = rng.Start, rng.End
++        if start >= search_from:
++            yield start, end
++            search_from = max(end, search_from + 1)
++            continue
++
++        at_search_start = doc.Range(search_from, search_from)
++        if at_search_start.Tables.Count:
++            table = at_search_start.Tables(1)
++            yield from _table_hits(
++                doc, table, search_from, search_text, match_case, whole_word, use_wildcards
++            )
++            search_from = max(table.Range.End, search_from + 1)
++            continue
++
++        if field_spans is None:
++            field_spans = _field_spans(doc)
++        skip_to = max(
++            (field_end + 1 for field_start, field_end in field_spans if field_start <= search_from <= field_end),
++            default=None,
++        )
++        if skip_to is None or skip_to <= search_from:
++            return
++        if not notes:
++            notes.append(
++                "Multiple hits inside a field (such as the table of contents) "
++                "are reported as one hit."
++            )
++        search_from = skip_to
++
++
+ async def word_live_find_text(
+     filename: str = None,
+     search_text: str = "",
+@@ -622,33 +720,19 @@
+ 
+         matches = []
+         partial_errors = []
+-        rng = doc.Content.Duplicate
+-        rng.Find.ClearFormatting()
++        notes = []
++        content_end = _safe_attr(doc.Content, "End", 0)
++        hits = _iter_hits(
++            doc, search_text, match_case, whole_word, use_wildcards, partial_errors, notes
++        )
+ 
+-        while len(matches) < max_results:
+-            try:
+-                found = rng.Find.Execute(
+-                    FindText=search_text,
+-                    MatchCase=match_case,
+-                    MatchWholeWord=whole_word if not use_wildcards else False,
+-                    MatchWildcards=use_wildcards,
+-                    Forward=True,
+-                    Wrap=0,  # wdFindStop
+-                )
+-            except Exception as e:
+-                partial_errors.append(f"Find.Execute failed: {e}")
+-                break
+-            if not found:
++        for match_start, match_end in hits:
++            if len(matches) >= max_results:
+                 break
+-
+-            match_start = _safe_attr(rng, "Start", -1)
+-            match_end = _safe_attr(rng, "End", -1)
+-
+             try:
+-                context_rng = rng.Duplicate
+-                content_end = _safe_attr(doc.Content, "End", match_end)
+-                context_start = max(0, match_start - context_chars) if match_start >= 0 else 0
+-                context_end = min(content_end, match_end + context_chars) if match_end >= 0 else context_chars
++                context_rng = doc.Range(match_start, match_end)
++                context_start = max(0, match_start - context_chars)
++                context_end = min(content_end, match_end + context_chars)
+                 context_rng.SetRange(context_start, context_end)
+                 context_text = _safe_attr(context_rng, "Text", "<unreadable>")
+             except Exception as e:
+@@ -657,17 +741,10 @@
+             matches.append({
+                 "start": match_start,
+                 "end": match_end,
+-                "text": _safe_attr(rng, "Text", "<unreadable>"),
++                "text": _safe_attr(doc.Range(match_start, match_end), "Text", "<unreadable>"),
+                 "context": context_text,
+             })
+ 
+-            # Move past current match — guard against transient COM failures
+-            try:
+-                rng.SetRange(match_end if match_end >= 0 else rng.End, doc.Content.End)
+-            except Exception as e:
+-                partial_errors.append(f"advance past match failed: {e}")
+-                break
+-
+         result = {
+             "success": True,
+             "document": _safe_attr(doc, "Name", "<unknown>"),
+@@ -677,6 +754,8 @@
+         }
+         if partial_errors:
+             result["partial_errors"] = partial_errors
++        if notes:
++            result["notes"] = notes
+         return json.dumps(result, ensure_ascii=False)
+ 
+     except Exception as e:
+--- a/tools/live_tools.py
++++ b/tools/live_tools.py
+@@ -1050,6 +1050,25 @@
+         return json.dumps({"error": describe_error(e)})
+ 
+ 
++def _find_paragraph_with_text(doc, text: str):
++    """Return the first paragraph containing *text* (case-sensitive), or None.
++
++    Word's Find locates the text without reading every paragraph first. Find
++    cannot take text over 255 characters or with ^ codes, so those still scan.
++    """
++    if text and len(text) <= 255 and "^" not in text and "\r" not in text and "\x07" not in text:
++        rng = doc.Content.Duplicate
++        rng.Find.ClearFormatting()
++        if rng.Find.Execute(FindText=text, MatchCase=True, Forward=True, Wrap=0):
++            return rng.Paragraphs(1)
++        return None
++
++    for para in doc.Paragraphs:
++        if text in para.Range.Text.rstrip("\r\x07"):
++            return para
++    return None
++
++
+ async def word_live_insert_paragraphs(
+     filename: str = None,
+     paragraphs: list = None,
+@@ -1122,11 +1141,7 @@
+                 })
+             target_para = doc.Paragraphs(com_index)
+         else:
+-            for para in doc.Paragraphs:
+-                para_text = para.Range.Text.rstrip("\r\x07")
+-                if target_text in para_text:
+-                    target_para = para
+-                    break
++            target_para = _find_paragraph_with_text(doc, target_text)
+             if target_para is None:
+                 return json.dumps({"error": f"No paragraph found containing '{target_text}'"})
+ 

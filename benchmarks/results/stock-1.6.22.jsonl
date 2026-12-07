@@ -1,0 +1,6 @@
+{"label": "upstream-1.6.22", "setup": {"paragraphs": 1554, "pages": 80, "revisions": 496, "tables": 1, "word_version": "16.0"}}
+{"label": "upstream-1.6.22", "paragraphs": 1554, "test": "paragraph_format_50_near_end", "seconds": [3.254, 2.954], "median": 3.104}
+{"label": "upstream-1.6.22", "paragraphs": 1554, "test": "page_text_last_page", "seconds": [0.207, 0.171], "median": 0.189}
+{"label": "upstream-1.6.22", "paragraphs": 1554, "test": "insert_paragraph_by_target_text", "seconds": [5.442, 5.461], "median": 5.451}
+{"label": "upstream-1.6.22", "paragraphs": 1554, "test": "find_text_in_table_and_toc", "seconds": [1.653, 1.623], "median": 1.638, "hits_returned": 60, "distinct_hits": 1}
+{"label": "upstream-1.6.22", "paragraphs": 1554, "test": "snapshot_whole_document", "seconds": [0.059, 0.031], "median": 0.045}

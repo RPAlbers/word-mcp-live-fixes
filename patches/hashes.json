@@ -1,0 +1,11 @@
+{
+  "target": "word-mcp-live==1.6.22",
+  "original_sha256": {
+    "tools/live_read_tools.py": "f963d842a90391cbfc49a7ad58b58e292cb49098a6b0623f1f6bfe1c2dd5e693",
+    "tools/live_tools.py": "e33a8e5c5e73755213e818a1483e376628d42c19d59276497327ba1781858b1e"
+  },
+  "patched_sha256": {
+    "tools/live_read_tools.py": "fca82d956d1f2543cb3ba673a05fe98da7be9a647b8a192bfc1735c8c3dca52c",
+    "tools/live_tools.py": "779c150c4fd4634a6a4ce0814755f0fdf18e18de97d954d0dd78581fc1f34c15"
+  }
+}

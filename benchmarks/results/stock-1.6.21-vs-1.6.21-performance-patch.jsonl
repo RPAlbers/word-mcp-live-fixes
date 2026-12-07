@@ -1,0 +1,12 @@
+{"label": "patched", "setup": {"paragraphs": 1554, "pages": 80, "revisions": 496, "tables": 1, "word_version": "16.0"}}
+{"label": "patched", "paragraphs": 1554, "test": "paragraph_format_50_near_end", "seconds": [3.502, 3.055], "median": 3.278}
+{"label": "patched", "paragraphs": 1554, "test": "page_text_last_page", "seconds": [0.226, 0.186], "median": 0.206}
+{"label": "patched", "paragraphs": 1554, "test": "insert_paragraph_by_target_text", "seconds": [0.114, 0.154], "median": 0.134}
+{"label": "patched", "paragraphs": 1554, "test": "find_text_in_table_and_toc", "seconds": [2.868, 3.116], "median": 2.992, "hits_returned": 46, "distinct_hits": 46}
+{"label": "patched", "paragraphs": 1554, "test": "snapshot_whole_document", "seconds": [7.242, 7.059], "median": 7.15}
+{"label": "upstream", "setup": {"paragraphs": 1554, "pages": 80, "revisions": 496, "tables": 1, "word_version": "16.0"}}
+{"label": "upstream", "paragraphs": 1554, "test": "paragraph_format_50_near_end", "seconds": [4.685, 4.41], "median": 4.548}
+{"label": "upstream", "paragraphs": 1554, "test": "page_text_last_page", "seconds": [37.862, 38.961], "median": 38.411}
+{"label": "upstream", "paragraphs": 1554, "test": "insert_paragraph_by_target_text", "seconds": [36.26, 39.731], "median": 37.996}
+{"label": "upstream", "paragraphs": 1554, "test": "find_text_in_table_and_toc", "seconds": [2.058, 2.543], "median": 2.301, "hits_returned": 60, "distinct_hits": 1}
+{"label": "upstream", "paragraphs": 1554, "test": "snapshot_whole_document", "seconds": [39.017, 43.98], "median": 41.499}
